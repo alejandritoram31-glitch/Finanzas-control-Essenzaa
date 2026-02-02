@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finanzas Farmacia</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+  font-family: Arial, sans-serif;
+  background:#f4f6f8;
+  margin:0;
+  padding:15px;
+}
+h1{text-align:center}
+.card{
+  background:#fff;
+  padding:15px;
+  border-radius:12px;
+  margin-bottom:15px;
+  box-shadow:0 2px 6px rgba(0,0,0,.1)
+}
+label{font-weight:bold;display:block;margin-top:10px}
+input,select{
+  width:100%;
+  padding:8px;
+  margin-top:5px;
+  border-radius:6px;
+  border:1px solid #ccc
+}
+button{
+  width:100%;
+  padding:14px;
+  background:#2e7d32;
+  color:#fff;
+  border:none;
+  border-radius:10px;
+  font-size:16px;
+  margin-top:15px
+}
+.alert{font-weight:bold;margin-top:10px}
+canvas{margin-top:20px}
+.small{font-size:13px;color:#666}
+</style>
+</head>
+
+<body>
+
+<h1>💊 Finanzas Farmacia</h1>
+
+<div class="card">
+<label>Tipo de periodo</label>
+<select id="tipoPeriodo">
+  <option value="semanal">Semanal</option>
+  <option value="mensual">Mensual</option>
+  <option value="bimestral">Bimestral</option>
+</select>
+
+<label>Periodo</label>
+<input type="text" id="periodo" placeholder="Ej: Semana 2 2026 / Febrero 2026">
+
+<label>Ingresos del periodo</label>
+<input type="number" id="ingresos">
+
+<label>Gastos del periodo</label>
+<input type="number" id="gastos">
+</div>
+
+<div class="card">
+<h3>⚙️ Configuración financiera</h3>
+
+<label>Reinversión (%)</label>
+<input type="number" id="reinversion" value="60">
+
+<label>Fondo libre (%)</label>
+<input type="number" id="libre" value="30">
+
+<label>Ahorro / emergencia (%)</label>
+<input type="number" id="ahorro" value="10">
+
+<div class="small">La suma debe ser 100%</div>
+</div>
+
+<button onclick="guardar()">💾 Guardar y analizar</button>
+
+<div class="card">
+<h3>📊 Resumen</h3>
+<div id="resumen"></div>
+<div class="alert" id="sugerencia"></div>
+</div>
+
+<div class="card">
+<h3>📈 Distribución del dinero</h3>
+<canvas id="grafica"></canvas>
+</div>
+
+<script>
+let chart;
+
+function guardar(){
+  const tipo = document.getElementById("tipoPeriodo").value;
+  const periodo = document.getElementById("periodo").value;
+  const ingresos = Number(document.getElementById("ingresos").value);
+  const gastos = Number(document.getElementById("gastos").value);
+
+  if(!periodo){
+    alert("Escribe el periodo");
+    return;
+  }
+
+  if(ingresos <= 0){
+    alert("Ingresa los ingresos");
+    return;
+  }
+
+  const reinvPct = Number(document.getElementById("reinversion").value);
+  const librePct = Number(document.getElementById("libre").value);
+  const ahorroPct = Number(document.getElementById("ahorro").value);
+
+  if(reinvPct + librePct + ahorroPct !== 100){
+    alert("Los porcentajes deben sumar 100%");
+    return;
+  }
+
+  const utilidad = ingresos - gastos;
+  const margen = ingresos > 0 ? (utilidad / ingresos) * 100 : 0;
+
+  const data = {
+    tipo,
+    periodo,
+    ingresos,
+    gastos,
+    utilidad,
+    margen,
+    reinversion: utilidad * reinvPct / 100,
+    libre: utilidad * librePct / 100,
+    ahorro: utilidad * ahorroPct / 100,
+    fecha: new Date().toISOString()
+  };
+
+  localStorage.setItem(tipo + "_" + periodo, JSON.stringify(data));
+  analizar(data);
+  graficar(data);
+}
+
+function analizar(d){
+  document.getElementById("resumen").innerHTML = `
+    💵 Utilidad neta: $${d.utilidad.toFixed(2)}<br>
+    📉 Margen: ${d.margen.toFixed(1)}%<br><br>
+    🔁 Reinvertir: $${d.reinversion.toFixed(2)}<br>
+    💰 Fondo libre: $${d.libre.toFixed(2)}<br>
+    🛟 Ahorro: $${d.ahorro.toFixed(2)}
+  `;
+
+  let msg = "🟢 Finanzas sanas";
+
+  if(d.utilidad <= 0)
+    msg = "🔴 No hay ganancia. No retires dinero";
+  else if(d.reinversion / d.utilidad < 0.5)
+    msg = "🟠 Reinversión baja, riesgo de inventario";
+  else if(d.margen < 15)
+    msg = "🟠 Margen bajo, revisa precios o gastos";
+  else if(d.tipo === "semanal" && d.margen < 20)
+    msg = "🟡 Semana débil, vigila la siguiente";
+
+  document.getElementById("sugerencia").innerHTML = msg;
+}
+
+function graficar(d){
+  if(chart) chart.destroy();
+  chart = new Chart(document.getElementById("grafica"),{
+    type:"doughnut",
+    data:{
+      labels:["Reinversión","Fondo libre","Ahorro"],
+      datasets:[{
+        data:[d.reinversion,d.libre,d.ahorro]
+      }]
+    }
+  });
+}
+</script>
+
+</body>
+</html>
